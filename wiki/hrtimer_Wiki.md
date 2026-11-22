@@ -1,18 +1,18 @@
-# SigmaOS-SigmaOS-hrtimer Component Wiki
+# SigmaOS-hrtimer Component Wiki
 
 ## Overview
-SigmaOS-SigmaOS-hrtimer provides hrtimer component for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
+SigmaOS-hrtimer provides component for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
 
 ## Principles
-- Single Responsibility
-- SigmaOS-hrtimer Abstraction
-- Fail-Fast on SigmaOS-hrtimer Initialization Errors
-- Deterministic SigmaOS-hrtimer Setup
-- Clear Abstraction Over SigmaOS-hrtimer APIs
-- Composition over Inheritance for SigmaOS-hrtimer extensions
+- **Single Responsibility**: Each component has a single well-defined purpose
+- **SigmaOS-hrtimer Abstraction**: Clear abstraction over the component's APIs and functionality
+- **Fail-Fast on SigmaOS-hrtimer Initialization Errors**: Fail-fast principle for initialization errors
+- **Deterministic SigmaOS-hrtimer Setup**: Deterministic initialization and configuration
+- **Clear Abstraction Over SigmaOS-hrtimer APIs**: Well-defined, clear APIs
+- **Composition over Inheritance for SigmaOS-hrtimer extensions**: Use composition patterns for extensions
 
 ## Architecture
-SigmaOS-SigmaOS-hrtimer follows a SigmaOS-hrtimer pattern:
+SigmaOS-hrtimer follows a SigmaOS-hrtimer pattern:
 - **SigmaOS-hrtimer Core**: Provides SigmaOS-hrtimer support, SigmaOS-hrtimer management, and SigmaOS-hrtimer tracking
 - **Management**: Supports SigmaOS-hrtimer management, SigmaOS-hrtimer configuration, and SigmaOS-hrtimer lifecycle
 - **Tracking**: Supports SigmaOS-hrtimer status, SigmaOS-hrtimer tracking, and SigmaOS-hrtimer lifecycle
@@ -20,10 +20,10 @@ SigmaOS-SigmaOS-hrtimer follows a SigmaOS-hrtimer pattern:
 
 ## API
 The component provides the following public APIs:
--  - Manage a SigmaOS-hrtimer by given configuration
--  - Register a SigmaOS-hrtimer by given name
--  - Get SigmaOS-hrtimer status and SigmaOS-hrtimer availability
--  - Track SigmaOS-hrtimer management and SigmaOS-hrtimer tracking
+- Manage a SigmaOS-hrtimer by given configuration
+- Register a SigmaOS-hrtimer by given name
+- Get SigmaOS-hrtimer status and SigmaOS-hrtimer availability
+- Track SigmaOS-hrtimer management and SigmaOS-hrtimer tracking
 - Error types for SigmaOS-hrtimer failure scenarios or unsupported SigmaOS-hrtimer types
 
 ## Test Structure (Arrange-Act-ASSERT)
@@ -32,11 +32,8 @@ All tests follow the AAA pattern:
 2. **Act**: Execute the code under test (SigmaOS-hrtimer init, SigmaOS-hrtimer management)
 3. **Assert**: Verify the expected SigmaOS-hrtimer results
 
-Example:
-
-
 ## Development
-- Follows Rust best practices with 
+- Follows best practices with clear abstraction boundaries
 - SigmaOS-hrtimer initialization is best-effort; gracefully degrades on unsupported configurations
 - Comprehensive error types for all SigmaOS-hrtimer failure scenarios
 - Unit tests provided for SigmaOS-hrtimer management and configuration
