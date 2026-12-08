@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-hrtimer — high-resolution timer diagnostics.
 //!
 //! Reads clocksource sysfs, /proc/timer_list (when readable), and
