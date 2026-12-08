@@ -1,178 +1,79 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! SigmaOS-hrtimer: hrtimer component model.
+//! SigmaOS-hrtimer — high-resolution timer diagnostics.
 //!
-//! Real implementation: hrtimer_items, events, validation, deterministic storage.
-//! Replaces the placeholder stub.
+//! Reads clocksource sysfs, /proc/timer_list (when readable), and
+//! hrtimer interrupt counters; reports timer health.
 
-use std::collections::BTreeMap;
-use std::fmt;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HrtimerItem {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    pub detail: String,
+#[derive(Debug, Clone, Default)]
+pub struct TimerStats {
+    pub clocksource: Option<String>,
+    pub available: Vec<String>,
+    pub hrtimer_interrupts: u64,
+    pub timer_list_entries: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Event {
-    pub id: String,
-    pub subject: String,
-    pub detail: String,
-    pub timestamp: u64,
+/// Current clocksource from sysfs.
+pub fn current_clocksource(sys_root: &str) -> Option<String> {
+    std::fs::read_to_string(format!(
+        "{sys_root}/devices/system/clocksource/clocksource0/current_clocksource"
+    ))
+    .ok()
+    .map(|s| s.trim().to_string())
 }
 
-#[derive(Debug)]
-pub enum HrtimerError {
-    EmptyHrtimerItemName,
-    DuplicateHrtimerItem(String),
-    EmptyEventSubject,
-    Io(std::io::Error),
-    CorruptLine(usize),
-}
-
-impl fmt::Display for HrtimerError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptyHrtimerItemName => write!(f, "hrtimer_item name must not be empty"),
-            Self::DuplicateHrtimerItem(id) => write!(f, "duplicate hrtimer_item {:?}", id),
-            Self::EmptyEventSubject => write!(f, "event subject must not be empty"),
-            Self::Io(e) => write!(f, "io error: {e}"),
-            Self::CorruptLine(n) => write!(f, "corrupt store line {n}"),
-        }
-    }
-}
-
-impl std::error::Error for HrtimerError {}
-
-pub struct Hrtimer {
-    pub name: String,
-    hrtimer_items: BTreeMap<String, HrtimerItem>,
-    events: BTreeMap<String, Event>,
-}
-
-impl Hrtimer {
-    pub fn new(name: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            hrtimer_items: BTreeMap::new(),
-            events: BTreeMap::new(),
-        }
-    }
-
-    pub fn add_hrtimer_item(&mut self, item: HrtimerItem) -> Result<(), HrtimerError> {
-        if item.name.trim().is_empty() {
-            return Err(HrtimerError::EmptyHrtimerItemName);
-        }
-        let id = item.id.clone();
-        if self.hrtimer_items.contains_key(&id) {
-            return Err(HrtimerError::DuplicateHrtimerItem(id.clone()));
-        }
-        self.hrtimer_items.insert(id, item);
-        Ok(())
-    }
-
-    pub fn hrtimer_item_count(&self) -> usize {
-        self.hrtimer_items.len()
-    }
-
-    pub fn get_hrtimer_item(&self, id: &str) -> Option<&HrtimerItem> {
-        self.hrtimer_items.get(id)
-    }
-
-    pub fn add_event(&mut self, event: Event) -> Result<(), HrtimerError> {
-        if event.subject.trim().is_empty() {
-            return Err(HrtimerError::EmptyEventSubject);
-        }
-        self.events.insert(event.id.clone(), event);
-        Ok(())
-    }
-
-    pub fn event_count(&self) -> usize {
-        self.events.len()
-    }
-
-    pub fn get_event(&self, id: &str) -> Option<&Event> {
-        self.events.get(id)
-    }
-    /// Iterate all items in deterministic (id-sorted) order.
-    pub fn hrtimer_items(&self) -> impl Iterator<Item = &HrtimerItem> {
-        self.hrtimer_items.values()
-    }
-
-    /// Iterate all events in deterministic (id-sorted) order.
-    pub fn events(&self) -> impl Iterator<Item = &Event> {
-        self.events.values()
-    }
-
-    /// Persist items and events to `path` in a tab-separated text format.
-    /// Field tabs/newlines are flattened to spaces on write.
-    pub fn save_to(&self, path: &std::path::Path) -> std::io::Result<()> {
-        let flat = |s: &str| s.replace(['\t', '\n', '\r'], " ");
-        let mut out = String::new();
-        for it in self.hrtimer_items.values() {
-            out.push_str(&format!(
-                "M\t{}\t{}\t{}\t{}\n",
-                flat(&it.id),
-                flat(&it.name),
-                flat(&it.kind),
-                flat(&it.detail)
-            ));
-        }
-        for e in self.events.values() {
-            out.push_str(&format!(
-                "E\t{}\t{}\t{}\t{}\n",
-                flat(&e.id),
-                flat(&e.subject),
-                flat(&e.detail),
-                e.timestamp
-            ));
-        }
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(path, out)
-    }
-
-    /// Load items and events previously written by `save_to`.
-    /// Missing files yield an empty store; malformed lines are rejected.
-    pub fn load_from(path: &std::path::Path) -> Result<Self, HrtimerError> {
-        let mut store = Self::new("default");
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(store),
-            Err(e) => return Err(HrtimerError::Io(e)),
-        };
-        for (lineno, line) in text.lines().enumerate() {
-            let bad = || HrtimerError::CorruptLine(lineno + 1);
-            let fields: Vec<&str> = line.split('\t').collect();
-            match fields.as_slice() {
-                ["M", id, name, kind, detail] => {
-                    store
-                        .add_hrtimer_item(HrtimerItem {
-                            id: (*id).into(),
-                            name: (*name).into(),
-                            kind: (*kind).into(),
-                            detail: (*detail).into(),
-                        })
-                        .map_err(|_| bad())?;
-                }
-                ["E", id, subject, detail, ts] => {
-                    let timestamp = ts.parse::<u64>().map_err(|_| bad())?;
-                    store
-                        .add_event(Event {
-                            id: (*id).into(),
-                            subject: (*subject).into(),
-                            detail: (*detail).into(),
-                            timestamp,
-                        })
-                        .map_err(|_| bad())?;
-                }
-                _ => return Err(bad()),
+/// Available clocksources.
+pub fn available_clocksources(sys_root: &str) -> Vec<String> {
+    let dir = format!("{sys_root}/devices/system/clocksource");
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.starts_with("clocksource") && n != "clocksource0" {
+                out.push(n);
             }
         }
-        Ok(store)
+    }
+    out.sort();
+    out
+}
+
+/// Parse /proc/timer_list for hrtimer entries (needs root usually).
+pub fn parse_timer_list(text: &str) -> usize {
+    text.lines().filter(|l| l.contains("hrtimer")).count()
+}
+
+/// hrtimer interrupt count from /proc/interrupts.
+pub fn hrtimer_interrupts(proc_interrupts: &str) -> u64 {
+    proc_interrupts
+        .lines()
+        .filter(|l| l.to_lowercase().contains("hrtimer"))
+        .map(|l| {
+            l.split_whitespace()
+                .filter_map(|t| t.parse::<u64>().ok())
+                .sum::<u64>()
+        })
+        .sum()
+}
+
+/// Collect stats from live system.
+pub fn collect(sys_root: &str, proc_root: &str) -> TimerStats {
+    let mut s = TimerStats::default();
+    s.clocksource = current_clocksource(sys_root);
+    s.available = available_clocksources(sys_root);
+    if let Ok(t) = std::fs::read_to_string(format!("{proc_root}/timer_list")) {
+        s.timer_list_entries = parse_timer_list(&t);
+    }
+    if let Ok(t) = std::fs::read_to_string(format!("{proc_root}/interrupts")) {
+        s.hrtimer_interrupts = hrtimer_interrupts(&t);
+    }
+    s
+}
+
+/// Health verdict.
+pub fn verdict(s: &TimerStats) -> &'static str {
+    match &s.clocksource {
+        Some(cs) if cs.contains("tsc") || cs.contains("acpi_pm") || cs.contains("hpet") => "ok",
+        Some(_) => "degraded",
+        None => "unknown",
     }
 }
 
@@ -180,62 +81,33 @@ impl Hrtimer {
 mod tests {
     use super::*;
 
-    fn sample_hrtimer_item(id: &str, name: &str) -> HrtimerItem {
-        HrtimerItem {
-            id: id.into(),
-            name: name.into(),
-            kind: "default".into(),
-            detail: String::new(),
-        }
+    #[test]
+    fn parse_timer_list_counts_hrtimer() {
+        let t = "Timer List Version: v0.9\nCPU: 0\n  hrtimer: active\n  hrtimer: pending\n";
+        assert_eq!(parse_timer_list(t), 2);
     }
 
     #[test]
-    fn test_create() {
-        let m = Hrtimer::new("Hrtimer");
-        assert_eq!(m.name, "Hrtimer");
-        assert_eq!(m.hrtimer_item_count(), 0);
-        assert_eq!(m.event_count(), 0);
+    fn interrupts_sum() {
+        let t = "  0:  123  0  0  hrtimer\n  1:  5  6  7  PCI-MSI hrtimer\n";
+        assert_eq!(hrtimer_interrupts(t), 141);
     }
 
     #[test]
-    fn test_add_hrtimer_item() {
-        let mut m = Hrtimer::new("Hrtimer");
-        m.add_hrtimer_item(sample_hrtimer_item("a1", "Alpha"))
-            .unwrap();
-        assert_eq!(m.hrtimer_item_count(), 1);
-        assert!(m.get_hrtimer_item("a1").is_some());
-    }
-
-    #[test]
-    fn test_empty_name_rejected() {
-        let mut m = Hrtimer::new("Hrtimer");
-        assert!(m.add_hrtimer_item(sample_hrtimer_item("x", "   ")).is_err());
-    }
-
-    #[test]
-    fn test_duplicate_rejected() {
-        let mut m = Hrtimer::new("Hrtimer");
-        m.add_hrtimer_item(sample_hrtimer_item("x", "One")).unwrap();
-        assert!(m.add_hrtimer_item(sample_hrtimer_item("x", "Two")).is_err());
-    }
-
-    #[test]
-    fn test_event_validation() {
-        let mut m = Hrtimer::new("Hrtimer");
-        let bad = Event {
-            id: "e1".into(),
-            subject: "".into(),
-            detail: String::new(),
-            timestamp: 0,
-        };
-        assert!(m.add_event(bad).is_err());
-        let good = Event {
-            id: "e1".into(),
-            subject: "boot".into(),
-            detail: String::new(),
-            timestamp: 1,
-        };
-        m.add_event(good).unwrap();
-        assert_eq!(m.event_count(), 1);
+    fn verdict_values() {
+        assert_eq!(
+            verdict(&TimerStats {
+                clocksource: Some("tsc".into()),
+                ..Default::default()
+            }),
+            "ok"
+        );
+        assert_eq!(
+            verdict(&TimerStats {
+                clocksource: None,
+                ..Default::default()
+            }),
+            "unknown"
+        );
     }
 }
