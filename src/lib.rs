@@ -57,16 +57,18 @@ pub fn hrtimer_interrupts(proc_interrupts: &str) -> u64 {
 
 /// Collect stats from live system.
 pub fn collect(sys_root: &str, proc_root: &str) -> TimerStats {
-    let mut s = TimerStats::default();
-    s.clocksource = current_clocksource(sys_root);
-    s.available = available_clocksources(sys_root);
-    if let Ok(t) = std::fs::read_to_string(format!("{proc_root}/timer_list")) {
-        s.timer_list_entries = parse_timer_list(&t);
+    let timer_list_entries = std::fs::read_to_string(format!("{proc_root}/timer_list"))
+        .map(|t| parse_timer_list(&t))
+        .unwrap_or_default();
+    let hrtimer_interrupts = std::fs::read_to_string(format!("{proc_root}/interrupts"))
+        .map(|t| hrtimer_interrupts(&t))
+        .unwrap_or_default();
+    TimerStats {
+        clocksource: current_clocksource(sys_root),
+        available: available_clocksources(sys_root),
+        hrtimer_interrupts,
+        timer_list_entries,
     }
-    if let Ok(t) = std::fs::read_to_string(format!("{proc_root}/interrupts")) {
-        s.hrtimer_interrupts = hrtimer_interrupts(&t);
-    }
-    s
 }
 
 /// Health verdict.
