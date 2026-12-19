@@ -1,6 +1,6 @@
 ---
 name: sigmaos-hrtimer-maintenance
-description: Maintain SigmaOS-hrtimer (system): hrtimer component
+description: "Maintain SigmaOS-hrtimer (system): hrtimer component"
 ---
 
 # SigmaOS-hrtimer Maintenance & Parity Skill
