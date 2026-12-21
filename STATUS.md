@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** hrtimer component
+- **Description:** high-resolution timer diagnostics
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-hrtimer` · Version `0.1.0` · Kind `kernel_subsystem` · Category `Kernel`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

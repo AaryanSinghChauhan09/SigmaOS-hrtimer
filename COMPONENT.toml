@@ -3,7 +3,7 @@ name = "SigmaOS-hrtimer"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "hrtimer component"
+description = "high-resolution timer diagnostics"
 upstream = []
 
 [contract]
