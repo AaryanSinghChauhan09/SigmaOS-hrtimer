@@ -7,7 +7,7 @@ description = "high-resolution timer diagnostics"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-hrtimer"]
 depends_on = []
 
 [maturity]
