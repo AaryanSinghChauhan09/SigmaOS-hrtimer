@@ -1,6 +1,6 @@
 # SigmaOS-hrtimer
 
-- **Description:** hrtimer component
+- **Description:** high-resolution timer diagnostics
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~149 non-empty LOC
 - **Tests:** `tests/` present
