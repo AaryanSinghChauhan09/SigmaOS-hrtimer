@@ -4,7 +4,7 @@ hrtimer component
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-hrtimer`
 - **Maturity:** Implemented
 - **Language:** rust
 
