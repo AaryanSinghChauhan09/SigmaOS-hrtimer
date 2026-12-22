@@ -3,7 +3,7 @@ name = "SigmaOS-hrtimer"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS hrtimer component - kernel_subsystem"
+description = "high-resolution timer diagnostics"
 
 [lib]
 name = "hrtimer"
